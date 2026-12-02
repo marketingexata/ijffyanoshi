@@ -1,0 +1,1117 @@
+<!DOCTYPE html>
+<html lang="id" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Admin Dashboard — Yanoshi x IJFF</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Live Camera & Image QR Scanner -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Fallback JS QR Decoder for High-Res / Cropped Screenshots -->
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;0,800;1,600;1,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-light: #f6f7f9;
+      --ink-black: #111315;
+      --accent-red: #dc2626;
+    }
+
+    * { -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg-light);
+      color: var(--ink-black);
+      overflow-x: hidden;
+    }
+
+    h1, h2, .font-editorial {
+      font-family: 'Playfair Display', Georgia, serif;
+      letter-spacing: -0.02em;
+    }
+
+    h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: -0.015em;
+    }
+
+    .editorial-kicker {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+
+    /* Ambient Light Background */
+    .ambient-bg {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      overflow: hidden;
+      background: linear-gradient(155deg, #ffffff 0%, #f3f4f6 52%, #fdf2f2 100%);
+    }
+    .orb {
+      position: absolute;
+      border-radius: 9999px;
+      filter: blur(80px);
+    }
+    .orb-red {
+      width: 300px; height: 300px;
+      background: rgba(220, 38, 38, 0.11);
+      top: -80px; right: -80px;
+    }
+    .orb-gray {
+      width: 320px; height: 320px;
+      background: rgba(17, 19, 21, 0.06);
+      bottom: 5%; left: -100px;
+    }
+
+    /* Glassmorphism Cards */
+    .glass {
+      background: rgba(255, 255, 255, 0.80);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .glass-strong {
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid rgba(17, 19, 21, 0.09);
+      box-shadow: 0 18px 42px rgba(15, 23, 42, 0.08);
+    }
+
+    /* Buttons */
+    .btn-black {
+      background: linear-gradient(135deg, #18181b 0%, #09090b 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(17, 19, 21, 0.18);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-black:active { transform: scale(0.97); }
+
+    .btn-red {
+      background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+      color: #ffffff;
+      box-shadow: 0 8px 20px rgba(220, 38, 38, 0.24);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-red:active { transform: scale(0.97); }
+
+    /* Camera Reader Styling */
+    #cameraReader {
+      width: 100%;
+      border-radius: 18px;
+      overflow: hidden;
+      background: #09090b;
+    }
+    #cameraReader video {
+      border-radius: 18px;
+      object-fit: cover !important;
+    }
+
+    /* Dropzone Active State */
+    .dropzone-active {
+      border-color: #dc2626 !important;
+      background: #fef2f2 !important;
+    }
+
+    /* Modal Pop */
+    @keyframes modalIn {
+      from { opacity: 0; transform: scale(0.94) translateY(10px); }
+      to { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .animate-modal {
+      animation: modalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-red-600 selection:text-white min-h-screen">
+
+  <div class="ambient-bg">
+    <div class="orb orb-red"></div>
+    <div class="orb orb-gray"></div>
+  </div>
+
+  <!-- Hidden container for html5-qrcode file scanning -->
+  <div id="hiddenFileScanner" class="hidden"></div>
+  <canvas id="decodeCanvas" class="hidden"></canvas>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-4 left-1/2 -translate-x-1/2 z-[120] hidden max-w-[92vw]">
+    <div id="toastInner" class="px-4 py-2.5 rounded-2xl bg-zinc-950 text-white text-xs font-bold shadow-xl border border-white/10 flex items-center gap-2">
+      <span id="toastIcon">✓</span>
+      <span id="toastText">Status diperbarui</span>
+    </div>
+  </div>
+
+  <!-- ==================== HEADER ==================== -->
+  <header class="sticky top-0 z-30 bg-white/85 backdrop-blur-xl border-b border-zinc-200/80">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <img src="https://marketingexata.github.io/ijffyanoshi/logoyanoshi.png" alt="Yanoshi"
+          class="h-8 w-auto object-contain shrink-0"
+          onerror="this.style.display='none'; document.getElementById('logoFallback').classList.remove('hidden');" />
+        <span id="logoFallback" class="hidden font-editorial text-lg font-extrabold text-zinc-950">YANOSHI<span class="text-red-600">.</span></span>
+        <div class="h-5 w-[1px] bg-zinc-200 hidden sm:block"></div>
+        <div class="min-w-0">
+          <p class="text-[9.5px] font-bold editorial-kicker text-red-600 leading-none">Admin Booth IJFF</p>
+          <h1 class="font-editorial text-base sm:text-lg font-bold text-zinc-950 truncate">Verifikasi Kupon ¥1.000</h1>
+        </div>
+      </div>
+
+      <button onclick="fetchAllData(true)" id="btnRefresh"
+        class="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold hover:opacity-90 active:scale-95 transition">
+        <svg id="refreshIcon" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+        </svg>
+        <span class="hidden sm:inline">Sinkronkan</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-5xl mx-auto px-4 py-5 pb-16 space-y-5">
+
+    <!-- ==================== 1. SUMMARY STATS ==================== -->
+    <section class="grid grid-cols-3 gap-2.5 sm:gap-4">
+      <div class="glass rounded-2xl p-3.5 sm:p-4">
+        <p class="text-[9.5px] sm:text-[10px] font-bold editorial-kicker text-zinc-500">Total Klaim</p>
+        <p id="statTotal" class="font-display text-2xl sm:text-3xl font-extrabold text-zinc-950 mt-1">0</p>
+        <p class="text-[10.5px] text-zinc-400 mt-0.5 hidden sm:block">Semua kupon masuk</p>
+      </div>
+      <div class="glass rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-emerald-500">
+        <p class="text-[9.5px] sm:text-[10px] font-bold editorial-kicker text-emerald-600">Sudah Redeem</p>
+        <p id="statRedeemed" class="font-display text-2xl sm:text-3xl font-extrabold text-emerald-600 mt-1">0</p>
+        <p class="text-[10.5px] text-zinc-400 mt-0.5 hidden sm:block">Telah diverifikasi</p>
+      </div>
+      <div class="glass rounded-2xl p-3.5 sm:p-4 border-l-4 border-l-red-600">
+        <p class="text-[9.5px] sm:text-[10px] font-bold editorial-kicker text-red-600">Belum Redeem</p>
+        <p id="statPending" class="font-display text-2xl sm:text-3xl font-extrabold text-red-600 mt-1">0</p>
+        <p class="text-[10.5px] text-zinc-400 mt-0.5 hidden sm:block">Menunggu penukaran</p>
+      </div>
+    </section>
+
+    <!-- ==================== 2. SCANNER PANEL (CAMERA + SCREENSHOT + MANUAL) ==================== -->
+    <section class="glass-strong rounded-3xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div>
+          <span class="text-[10px] font-bold editorial-kicker text-red-600">Scanner Cepat</span>
+          <h2 class="font-editorial text-xl sm:text-2xl font-bold text-zinc-950">Pindai QR <em class="italic text-red-600">Voucher / Screenshot</em></h2>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="inline-flex p-1 rounded-xl bg-zinc-100 border border-zinc-200/80">
+          <button onclick="switchScanTab('camera')" id="tabScanCamera"
+            class="px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white transition">
+            📷 Kamera
+          </button>
+          <button onclick="switchScanTab('image')" id="tabScanImage"
+            class="px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition">
+            🖼️ Screenshot
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB A: LIVE CAMERA SCANNER -->
+      <div id="panelCamera" class="space-y-3">
+        <div id="cameraPlaceholder" class="rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50/80 p-6 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-zinc-950 text-white flex items-center justify-center text-2xl mx-auto mb-2.5 shadow">📷</div>
+          <p class="text-sm font-bold text-zinc-900">Arahkan Kamera ke QR Kupon Pengunjung</p>
+          <p class="text-xs text-zinc-500 mt-1 mb-4">Kode langsung terbaca dan otomatis dicocokkan dengan data spreadsheet.</p>
+          <button onclick="startCameraScan()" class="px-5 py-2.5 rounded-xl btn-red text-xs font-extrabold tracking-wide">
+            ▶ Aktifkan Kamera Scanner
+          </button>
+        </div>
+
+        <div id="cameraActiveWrap" class="hidden space-y-2.5">
+          <div class="relative max-w-md mx-auto">
+            <div id="cameraReader"></div>
+          </div>
+          <div class="flex items-center justify-center gap-2">
+            <button onclick="stopCameraScan()" class="px-4 py-2 rounded-xl bg-zinc-200 hover:bg-zinc-300 text-zinc-900 text-xs font-bold transition">
+              ⏹ Matikan Kamera
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB B: UPLOAD / PASTE SCREENSHOT SCANNER -->
+      <div id="panelImage" class="hidden space-y-3">
+        <label id="dropZone" for="qrImageInput"
+          class="block rounded-2xl border-2 border-dashed border-zinc-300 bg-zinc-50/90 hover:border-zinc-900 transition p-6 text-center cursor-pointer">
+          <input id="qrImageInput" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+          <div class="w-12 h-12 rounded-2xl bg-red-600 text-white flex items-center justify-center text-2xl mx-auto mb-2.5 shadow">🖼️</div>
+          <p class="text-sm font-bold text-zinc-950">Pilih Foto / Screenshot QR Kupon</p>
+          <p class="text-xs text-zinc-500 mt-1">
+            Tap untuk pilih dari galeri, <strong>drag & drop</strong> gambar ke sini, atau tekan <strong>Ctrl + V</strong> untuk paste screenshot langsung!
+          </p>
+          <span class="inline-block mt-3 px-4 py-2 rounded-xl bg-zinc-950 text-white text-xs font-bold">
+            📂 Pilih Gambar / Screenshot
+          </span>
+        </label>
+
+        <!-- Image Preview & Scan Status -->
+        <div id="imageScanStatus" class="hidden rounded-2xl bg-white border border-zinc-200 p-3 flex items-center gap-3">
+          <img id="previewScanImg" src="" alt="Preview QR" class="w-14 h-14 rounded-xl object-cover border border-zinc-200 shrink-0" />
+          <div class="min-w-0 flex-1">
+            <p id="imageScanMsg" class="text-xs font-bold text-zinc-900">Memindai kode QR pada screenshot...</p>
+            <p id="imageScanSub" class="text-[11px] text-zinc-500 truncate">Mohon tunggu sebentar</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Manual Code Check Bar -->
+      <form onsubmit="handleManualLookup(event)" class="mt-4 pt-4 border-t border-zinc-200/80 flex gap-2">
+        <input id="manualCodeInput" type="text" placeholder="Atau ketik manual kode kupon (mis. YNSH-IJFF-XXXX)..."
+          class="flex-1 px-3.5 py-2.5 rounded-xl bg-white border border-zinc-300 text-xs sm:text-sm font-semibold text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950 uppercase" />
+        <button type="submit" class="px-4 py-2.5 rounded-xl btn-black text-xs font-bold shrink-0">
+          Cek Kode
+        </button>
+      </form>
+    </section>
+
+    <!-- ==================== 3. DATA LIST FROM SPREADSHEET ==================== -->
+    <section class="glass-strong rounded-3xl p-4 sm:p-5">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <div>
+          <span class="text-[10px] font-bold editorial-kicker text-zinc-500">Database Spreadsheet</span>
+          <h2 class="font-editorial text-xl sm:text-2xl font-bold text-zinc-950">Daftar Penerima <em class="italic text-red-600">Kupon</em></h2>
+        </div>
+
+        <!-- Filter & Search -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex p-1 rounded-xl bg-zinc-100 border border-zinc-200/80 text-[11px] font-bold">
+            <button onclick="setFilter('all')" id="flt-all" class="flt-btn px-2.5 py-1.5 rounded-lg bg-zinc-950 text-white transition">Semua</button>
+            <button onclick="setFilter('pending')" id="flt-pending" class="flt-btn px-2.5 py-1.5 rounded-lg text-zinc-600 transition">Belum</button>
+            <button onclick="setFilter('redeemed')" id="flt-redeemed" class="flt-btn px-2.5 py-1.5 rounded-lg text-zinc-600 transition">Sudah</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative mb-4">
+        <svg class="w-4 h-4 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+        </svg>
+        <input id="searchInput" type="text" oninput="renderList()" placeholder="Cari nama, kode kupon, atau akun IG/TikTok/WA..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-zinc-200 text-xs sm:text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-zinc-950 transition" />
+      </div>
+
+      <!-- Circular Loading Indicator -->
+      <div id="loadingBox" class="py-12 text-center">
+        <div class="relative w-16 h-16 mx-auto mb-2.5">
+          <svg class="w-16 h-16 -rotate-90" viewBox="0 0 80 80">
+            <circle cx="40" cy="40" r="34" stroke="rgba(17,19,21,0.1)" stroke-width="6" fill="none"/>
+            <circle id="loadRing" cx="40" cy="40" r="34" stroke="#dc2626" stroke-width="6" fill="none"
+              stroke-linecap="round" stroke-dasharray="213.6" stroke-dashoffset="180" class="transition-all duration-200"/>
+          </svg>
+          <span id="loadPct" class="absolute inset-0 flex items-center justify-center font-display font-extrabold text-xs text-zinc-900">15%</span>
+        </div>
+        <p class="text-xs font-bold text-zinc-800">Memuat data dari Google Sheet...</p>
+      </div>
+
+      <!-- Error / Setup Hint Box -->
+      <div id="errorBox" class="hidden rounded-2xl bg-red-50 border border-red-200 p-4 text-center">
+        <p class="text-xs font-bold text-red-700 mb-1">⚠️ Gagal membaca data dari Spreadsheet</p>
+        <p id="errorMsg" class="text-[11px] text-red-600 mb-3">Pastikan <code>kode.gs</code> sudah di-deploy versi baru dengan akses <strong>Anyone</strong>.</p>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+          <button onclick="fetchAllData(true)" class="px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Coba Lagi</button>
+          <a id="btnTestScript" href="#" target="_blank" rel="noopener" class="px-4 py-2 rounded-xl bg-white border border-red-300 text-red-700 text-xs font-bold">Cek URL Apps Script ↗</a>
+        </div>
+      </div>
+
+      <!-- Empty State -->
+      <div id="emptyBox" class="hidden py-10 text-center text-zinc-400">
+        <p class="text-2xl mb-1">📭</p>
+        <p class="text-xs font-semibold">Tidak ada data kupon yang cocok.</p>
+      </div>
+
+      <!-- Data Cards / Responsive List -->
+      <div id="couponList" class="space-y-2.5 hidden"></div>
+    </section>
+  </main>
+
+  <!-- ==================== 4. MODAL HASIL SCAN & VERIFIKASI ==================== -->
+  <div id="verifyModal" class="fixed inset-0 z-[80] hidden items-center justify-center p-4 bg-zinc-950/65 backdrop-blur-md" onclick="handleModalBackdrop(event)">
+    <div class="w-full max-w-[400px] bg-white rounded-3xl overflow-hidden shadow-2xl animate-modal border border-white">
+      <!-- Dynamic Top Header -->
+      <div id="vModalHeader" class="bg-zinc-950 text-white px-5 pt-5 pb-4 relative">
+        <button onclick="closeVerifyModal()" aria-label="Tutup"
+          class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center text-sm transition">
+          ✕
+        </button>
+        <span id="vBadge" class="inline-block px-2.5 py-0.5 rounded-full bg-red-600 text-[10px] font-bold editorial-kicker mb-2">
+          HASIL PINDAI
+        </span>
+        <h3 id="vCode" class="font-display text-2xl font-extrabold tracking-wide">YNSH-IJFF-XXXX</h3>
+        <p id="vSub" class="text-xs text-zinc-300 mt-0.5">Verifikasi kupon pengunjung IJFF</p>
+      </div>
+
+      <!-- Dynamic Body -->
+      <div id="vBody" class="p-5 space-y-4">
+        <!-- Populated via JS -->
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. KONFIGURASI APPS SCRIPT (SUDAH SESUAI DENGAN FILE FINALMU)
+    // =========================================================================
+    const CONFIG = {
+      APPS_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbxP0YoujPIwyuscAsx7DGeR62TY5NiSvceK_Dmu8FbKnyJEu5fmXnZ19UjAIZiKnsp7/exec'
+    };
+
+    let allRecords = [];
+    let activeFilter = 'all';
+    let html5QrCamera = null;
+    let isCameraRunning = false;
+    let isScanningCooldown = false;
+
+    // =========================================================================
+    // 2. INIT & CLIPBOARD PASTE LISTENER (CTRL+V SCREENSHOT)
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      const testBtn = document.getElementById('btnTestScript');
+      if (testBtn) testBtn.href = `${CONFIG.APPS_SCRIPT_URL}?action=getData`;
+      fetchAllData(false);
+      setupDragDropAndPaste();
+    });
+
+    // Helper Anti-CORS: coba fetch dulu, kalau diblokir CORS otomatis pakai JSONP
+    async function callAppsScript(paramsObj) {
+      const query = new URLSearchParams({ ...paramsObj, _t: Date.now() }).toString();
+      const url = `${CONFIG.APPS_SCRIPT_URL}?${query}`;
+
+      // 1) Coba fetch standar
+      try {
+        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+        if (res.ok) {
+          const text = await res.text();
+          return JSON.parse(text);
+        }
+      } catch (e) {
+        // Lanjut ke metode JSONP jika kena CORS
+      }
+
+      // 2) Fallback JSONP (bebas CORS, jalan di GitHub Pages maupun buka file lokal)
+      return new Promise((resolve, reject) => {
+        const cbName = '__yanoshiCb_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        let finished = false;
+
+        const cleanup = () => {
+          finished = true;
+          delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          if (!finished) {
+            cleanup();
+            reject(new Error('Timeout / akses ditolak. Cek Deploy Apps Script (Who has access: Anyone & New version).'));
+          }
+        }, 12000);
+
+        window[cbName] = (data) => {
+          clearTimeout(timer);
+          cleanup();
+          resolve(data);
+        };
+
+        script.onerror = () => {
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('Apps Script mengembalikan halaman error/login (bukan JSON/JSONP). Pastikan Deploy versi baru & akses Anyone.'));
+        };
+
+        script.src = `${url}&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    function setupDragDropAndPaste() {
+      const dropZone = document.getElementById('dropZone');
+
+      ['dragenter', 'dragover'].forEach(evt => {
+        dropZone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropZone.classList.add('dropzone-active');
+        });
+      });
+
+      ['dragleave', 'drop'].forEach(evt => {
+        dropZone.addEventListener(evt, e => {
+          e.preventDefault();
+          dropZone.classList.remove('dropzone-active');
+        });
+      });
+
+      dropZone.addEventListener('drop', e => {
+        const file = e.dataTransfer?.files?.[0];
+        if (file && file.type.startsWith('image/')) {
+          switchScanTab('image');
+          processImageFile(file);
+        }
+      });
+
+      // Paste screenshot langsung dari clipboard (Ctrl+V / Cmd+V)
+      window.addEventListener('paste', e => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              switchScanTab('image');
+              processImageFile(file);
+              break;
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 3. FETCH DATA DARI GOOGLE SPREADSHEET
+    // =========================================================================
+    async function fetchAllData(isManual) {
+      const loadingBox = document.getElementById('loadingBox');
+      const errorBox = document.getElementById('errorBox');
+      const listEl = document.getElementById('couponList');
+      const refreshIcon = document.getElementById('refreshIcon');
+
+      if (!isManual) {
+        loadingBox.classList.remove('hidden');
+        listEl.classList.add('hidden');
+      }
+      errorBox.classList.add('hidden');
+      refreshIcon.classList.add('animate-spin');
+
+      let pct = 15;
+      const pctTimer = setInterval(() => {
+        pct = Math.min(pct + 18, 92);
+        updateLoadRing(pct);
+      }, 150);
+
+      try {
+        const json = await callAppsScript({ action: 'getData' });
+
+        if (json.status !== 'success' || !Array.isArray(json.data)) {
+          throw new Error(json.message || 'Format respons tidak valid');
+        }
+
+        // Terbaru di atas
+        allRecords = json.data.reverse();
+        updateLoadRing(100);
+        clearInterval(pctTimer);
+
+        setTimeout(() => {
+          loadingBox.classList.add('hidden');
+          updateStats();
+          renderList();
+          if (isManual) showToast('Data spreadsheet berhasil disinkronkan', 'success');
+        }, 180);
+      } catch (err) {
+        clearInterval(pctTimer);
+        loadingBox.classList.add('hidden');
+        errorBox.classList.remove('hidden');
+        document.getElementById('errorMsg').innerHTML =
+          `Detail: <strong>${escapeHtml(err.message)}</strong>. Pastikan <code>kode.gs</code> terbaru sudah di-deploy (Manage Deployments ➜ Edit ➜ New Version).`;
+      } finally {
+        refreshIcon.classList.remove('animate-spin');
+      }
+    }
+
+    function updateLoadRing(pct) {
+      const ring = document.getElementById('loadRing');
+      const txt = document.getElementById('loadPct');
+      if (ring && txt) {
+        ring.style.strokeDashoffset = 213.6 - (pct / 100) * 213.6;
+        txt.textContent = `${pct}%`;
+      }
+    }
+
+    // =========================================================================
+    // 4. UPDATE STATUS REDEEM KE SPREADSHEET
+    // =========================================================================
+    async function toggleRedeemStatus(kodeKupon, newStatus, btnEl) {
+      const idx = allRecords.findIndex(r => normalizeCode(r.kode_kupon) === normalizeCode(kodeKupon));
+      if (idx === -1) return;
+
+      const oldStatus = allRecords[idx].status;
+      const oldRedeemTime = allRecords[idx].waktu_redeem;
+
+      if (btnEl) {
+        btnEl.disabled = true;
+        btnEl.dataset.oldText = btnEl.innerHTML;
+        btnEl.innerHTML = 'Menyimpan...';
+      }
+
+      // Optimistic UI update
+      const nowStr = newStatus === 'Sudah Redeem'
+        ? new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Tokyo' })
+        : '-';
+      allRecords[idx].status = newStatus;
+      allRecords[idx].waktu_redeem = nowStr;
+      updateStats();
+      renderList();
+
+      try {
+        const json = await callAppsScript({
+          action: 'updateStatus',
+          kode: kodeKupon,
+          status: newStatus
+        });
+
+        if (json.status !== 'success') {
+          throw new Error(json.message || 'Gagal memperbarui status');
+        }
+
+        if (json.waktu_redeem) {
+          allRecords[idx].waktu_redeem = json.waktu_redeem;
+        }
+        updateStats();
+        renderList();
+        showToast(
+          newStatus === 'Sudah Redeem'
+            ? `Kupon ${kodeKupon} ditandai SUDAH REDEEM ✓`
+            : `Kupon ${kodeKupon} dikembalikan ke BELUM REDEEM`,
+          newStatus === 'Sudah Redeem' ? 'success' : 'neutral'
+        );
+
+        // Jika modal verifikasi sedang terbuka untuk kode ini, refresh isi modal
+        const modal = document.getElementById('verifyModal');
+        if (!modal.classList.contains('hidden') && normalizeCode(document.getElementById('vCode').textContent) === normalizeCode(kodeKupon)) {
+          showVerificationResult(kodeKupon);
+        }
+      } catch (err) {
+        // Rollback jika gagal
+        allRecords[idx].status = oldStatus;
+        allRecords[idx].waktu_redeem = oldRedeemTime;
+        updateStats();
+        renderList();
+        showToast(`Gagal simpan ke Sheet: ${err.message}`, 'error');
+      } finally {
+        if (btnEl && btnEl.dataset.oldText) {
+          btnEl.disabled = false;
+        }
+      }
+    }
+
+    // =========================================================================
+    // 5. FORMATTER KONTAK AKTIF + LOGO (INSTAGRAM, TIKTOK, WHATSAPP)
+    // =========================================================================
+    function buildContactBadgeHTML(tipeRaw, kontakRaw) {
+      const tipe = (tipeRaw || '').trim().toLowerCase();
+      const raw = (kontakRaw || '').toString().replace(/^'/, '').trim();
+      if (!raw || raw === '-') {
+        return `<span class="text-xs text-zinc-400">-</span>`;
+      }
+
+      // INSTAGRAM
+      if (tipe.includes('instagram') || tipe === 'ig') {
+        let handle = raw;
+        let url = raw;
+        if (/^https?:\/\//i.test(raw)) {
+          url = raw;
+          handle = '@' + raw.replace(/^https?:\/\/(www\.)?instagram\.com\//i, '').replace(/\/.*$/, '').replace(/^@/, '');
+        } else {
+          const cleanUser = raw.replace(/^@+/, '').replace(/\s+/g, '');
+          handle = '@' + cleanUser;
+          url = `https://www.instagram.com/${encodeURIComponent(cleanUser)}/`;
+        }
+        return `
+          <a href="${url}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-pink-50 to-purple-50 hover:from-pink-100 hover:to-purple-100 border border-pink-200/90 text-pink-700 text-xs font-bold transition max-w-full group">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none">
+              <defs>
+                <linearGradient id="igGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                  <stop offset="0%" stop-color="#f59e0b"/>
+                  <stop offset="50%" stop-color="#ec4899"/>
+                  <stop offset="100%" stop-color="#7c3aed"/>
+                </linearGradient>
+              </defs>
+              <rect x="2" y="2" width="20" height="20" rx="6" fill="url(#igGrad)"/>
+              <circle cx="12" cy="12" r="4.2" stroke="white" stroke-width="2"/>
+              <circle cx="17.3" cy="6.7" r="1.2" fill="white"/>
+            </svg>
+            <span class="truncate group-hover:underline">${escapeHtml(handle)}</span>
+            <span class="text-[10px] opacity-60 shrink-0">↗</span>
+          </a>`;
+      }
+
+      // TIKTOK
+      if (tipe.includes('tiktok') || tipe === 'tt') {
+        let handle = raw;
+        let url = raw;
+        if (/^https?:\/\//i.test(raw)) {
+          url = raw;
+          handle = '@' + raw.replace(/^https?:\/\/(www\.)?tiktok\.com\/@?/i, '').replace(/\/.*$/, '').replace(/^@/, '');
+        } else {
+          const cleanUser = raw.replace(/^@+/, '').replace(/\s+/g, '');
+          handle = '@' + cleanUser;
+          url = `https://www.tiktok.com/@${encodeURIComponent(cleanUser)}`;
+        }
+        return `
+          <a href="${url}" target="_blank" rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200/80 border border-zinc-300/80 text-zinc-900 text-xs font-bold transition max-w-full group">
+            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none">
+              <rect x="2" y="2" width="20" height="20" rx="6" fill="#09090b"/>
+              <path d="M15.8 7.6c.7.6 1.5 1 2.4 1.1v2.2c-1 0-1.9-.3-2.7-.8v4.3a4.1 4.1 0 11-3.5-4.1v2.3a1.9 1.9 0 101.3 1.8V6h2.5v1.6z" fill="#ffffff"/>
+              <path d="M15.4 7.2c.7.6 1.5 1 2.4 1.1v.6c-1 0-1.8-.3-2.4-.8V7.2z" fill="#25F4EE"/>
+              <path d="M13.3 15.8a1.9 1.9 0 01-2.5 1.1 1.9 1.9 0 002.1-1.9V6h.4v9.8z" fill="#FE2C55"/>
+            </svg>
+            <span class="truncate group-hover:underline">${escapeHtml(handle)}</span>
+            <span class="text-[10px] opacity-60 shrink-0">↗</span>
+          </a>`;
+      }
+
+      // WHATSAPP (Default)
+      const digits = raw.replace(/[^\d]/g, '');
+      let waDigits = digits;
+      if (digits.startsWith('08')) {
+        waDigits = '62' + digits.slice(1); // Nomor Indonesia
+      } else if (/^0[789]0/.test(digits)) {
+        waDigits = '81' + digits.slice(1); // Nomor HP Jepang (070/080/090)
+      } else if (digits.startsWith('0')) {
+        waDigits = '62' + digits.slice(1);
+      }
+      const waUrl = `https://wa.me/${waDigits}`;
+      return `
+        <a href="${waUrl}" target="_blank" rel="noopener noreferrer"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200/90 text-emerald-700 text-xs font-bold transition max-w-full group">
+          <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none">
+            <rect x="2" y="2" width="20" height="20" rx="6" fill="#25D366"/>
+            <path fill="#ffffff" d="M12.02 6.2a5.8 5.8 0 00-4.97 8.78l-.67 2.44 2.5-.65a5.8 5.8 0 103.14-10.57zm3.38 8.2c-.14.4-.83.78-1.15.82-.3.04-.68.06-1.1-.07-.26-.08-.6-.2-1.02-.38-1.76-.76-2.9-2.53-2.99-2.65-.09-.12-.71-.95-.71-1.81 0-.86.45-1.29.61-1.46.16-.17.35-.22.46-.22h.34c.11 0 .25-.04.4.3.14.35.49 1.21.53 1.3.05.08.08.19.02.3-.06.12-.09.19-.17.29-.09.1-.19.23-.26.31-.09.09-.18.18-.08.35.1.17.46.75.97 1.2.67.59 1.23.78 1.4.87.18.08.28.07.38-.05.1-.12.43-.51.55-.68.12-.17.23-.14.39-.09.16.06 1.02.48 1.2.57.17.09.29.13.33.2.04.07.04.42-.1.82z"/>
+          </svg>
+          <span class="truncate group-hover:underline">${escapeHtml(raw)}</span>
+          <span class="text-[10px] opacity-60 shrink-0">↗</span>
+        </a>`;
+    }
+
+    // =========================================================================
+    // 6. RENDER STATS & LIST DATA
+    // =========================================================================
+    function updateStats() {
+      const total = allRecords.length;
+      const redeemed = allRecords.filter(r => r.status === 'Sudah Redeem').length;
+      const pending = total - redeemed;
+      document.getElementById('statTotal').textContent = total;
+      document.getElementById('statRedeemed').textContent = redeemed;
+      document.getElementById('statPending').textContent = pending;
+    }
+
+    function setFilter(flt) {
+      activeFilter = flt;
+      document.querySelectorAll('.flt-btn').forEach(b => {
+        b.className = 'flt-btn px-2.5 py-1.5 rounded-lg text-zinc-600 transition';
+      });
+      document.getElementById(`flt-${flt}`).className =
+        'flt-btn px-2.5 py-1.5 rounded-lg bg-zinc-950 text-white transition';
+      renderList();
+    }
+
+    function renderList() {
+      const listEl = document.getElementById('couponList');
+      const emptyBox = document.getElementById('emptyBox');
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+
+      const filtered = allRecords.filter(item => {
+        const isRedeemed = item.status === 'Sudah Redeem';
+        if (activeFilter === 'redeemed' && !isRedeemed) return false;
+        if (activeFilter === 'pending' && isRedeemed) return false;
+        if (!q) return true;
+        const hay = `${item.nama} ${item.kode_kupon} ${item.kontak} ${item.tipe_kontak}`.toLowerCase();
+        return hay.includes(q);
+      });
+
+      if (filtered.length === 0) {
+        listEl.classList.add('hidden');
+        emptyBox.classList.remove('hidden');
+        return;
+      }
+
+      emptyBox.classList.add('hidden');
+      listEl.classList.remove('hidden');
+
+      listEl.innerHTML = filtered.map(item => {
+        const isRedeemed = item.status === 'Sudah Redeem';
+        const statusBadge = isRedeemed
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10.5px] font-extrabold">● Sudah Redeem</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-50 border border-red-200 text-red-600 text-[10.5px] font-extrabold">○ Belum Redeem</span>`;
+
+        const actionBtn = isRedeemed
+          ? `<button onclick="toggleRedeemStatus('${escapeAttr(item.kode_kupon)}', 'Belum Redeem', this)"
+               class="px-3 py-1.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[11px] font-bold transition active:scale-95">
+               Batalkan Redeem
+             </button>`
+          : `<button onclick="toggleRedeemStatus('${escapeAttr(item.kode_kupon)}', 'Sudah Redeem', this)"
+               class="px-3.5 py-1.5 rounded-xl bg-zinc-950 hover:bg-red-600 text-white text-[11px] font-bold transition active:scale-95 shadow-sm">
+               ✓ Tandai Redeem
+             </button>`;
+
+        return `
+          <div class="rounded-2xl bg-white border ${isRedeemed ? 'border-emerald-200/80' : 'border-zinc-200/90'} p-3.5 sm:p-4 shadow-sm hover:shadow transition">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <!-- Left: Nama, Kode Kupon, Kontak Aktif -->
+              <div class="min-w-0 space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-display text-sm sm:text-[15px] font-extrabold text-zinc-950 truncate">${escapeHtml(item.nama)}</span>
+                  <button onclick="showVerificationResult('${escapeAttr(item.kode_kupon)}')" title="Lihat detail kupon"
+                    class="px-2 py-0.5 rounded-lg bg-zinc-950 text-white font-mono text-[11px] font-bold tracking-wider hover:bg-red-600 transition">
+                    ${escapeHtml(item.kode_kupon)}
+                  </button>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-2">
+                  ${buildContactBadgeHTML(item.tipe_kontak, item.kontak)}
+                  <span class="text-[10.5px] text-zinc-400">
+                    Klaim: ${escapeHtml(item.waktu_klaim || '-')}
+                    ${isRedeemed && item.waktu_redeem && item.waktu_redeem !== '-' ? ` • <strong class="text-emerald-600">Redeem: ${escapeHtml(item.waktu_redeem)}</strong>` : ''}
+                  </span>
+                </div>
+              </div>
+
+              <!-- Right: Status & Toggle Button -->
+              <div class="flex items-center justify-between sm:justify-end gap-2 pt-2 sm:pt-0 border-t sm:border-t-0 border-zinc-100 shrink-0">
+                ${statusBadge}
+                ${actionBtn}
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. SCANNER LOGIC (LIVE CAMERA + SCREENSHOT FILE + JSQR FALLBACK)
+    // =========================================================================
+    function switchScanTab(tab) {
+      const pCam = document.getElementById('panelCamera');
+      const pImg = document.getElementById('panelImage');
+      const tCam = document.getElementById('tabScanCamera');
+      const tImg = document.getElementById('tabScanImage');
+
+      if (tab === 'camera') {
+        pCam.classList.remove('hidden');
+        pImg.classList.add('hidden');
+        tCam.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white transition';
+        tImg.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition';
+      } else {
+        stopCameraScan();
+        pCam.classList.add('hidden');
+        pImg.classList.remove('hidden');
+        tImg.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-zinc-950 text-white transition';
+        tCam.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-zinc-600 hover:text-zinc-950 transition';
+      }
+    }
+
+    async function startCameraScan() {
+      document.getElementById('cameraPlaceholder').classList.add('hidden');
+      document.getElementById('cameraActiveWrap').classList.remove('hidden');
+
+      try {
+        if (!html5QrCamera) {
+          html5QrCamera = new Html5Qrcode('cameraReader');
+        }
+        isCameraRunning = true;
+        await html5QrCamera.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: { width: 230, height: 230 }, aspectRatio: 1.0 },
+          decodedText => {
+            if (isScanningCooldown) return;
+            isScanningCooldown = true;
+            playBeep();
+            stopCameraScan();
+            handleScannedCode(decodedText);
+            setTimeout(() => (isScanningCooldown = false), 1500);
+          },
+          () => {}
+        );
+      } catch (err) {
+        isCameraRunning = false;
+        document.getElementById('cameraPlaceholder').classList.remove('hidden');
+        document.getElementById('cameraActiveWrap').classList.add('hidden');
+        showToast('Kamera tidak bisa diakses. Cek izin kamera browser atau pakai tab Screenshot.', 'error');
+      }
+    }
+
+    async function stopCameraScan() {
+      if (html5QrCamera && isCameraRunning) {
+        try {
+          await html5QrCamera.stop();
+        } catch (e) {}
+      }
+      isCameraRunning = false;
+      document.getElementById('cameraActiveWrap').classList.add('hidden');
+      document.getElementById('cameraPlaceholder').classList.remove('hidden');
+    }
+
+    function handleImageUpload(e) {
+      const file = e.target.files?.[0];
+      if (file) {
+        processImageFile(file);
+        e.target.value = ''; // reset input agar bisa pilih file sama lagi
+      }
+    }
+
+    async function processImageFile(file) {
+      const statusBox = document.getElementById('imageScanStatus');
+      const preview = document.getElementById('previewScanImg');
+      const msg = document.getElementById('imageScanMsg');
+      const sub = document.getElementById('imageScanSub');
+
+      statusBox.classList.remove('hidden');
+      msg.textContent = 'Memindai kode QR pada screenshot...';
+      msg.className = 'text-xs font-bold text-zinc-900';
+      sub.textContent = file.name || 'Gambar dari clipboard';
+
+      const objectUrl = URL.createObjectURL(file);
+      preview.src = objectUrl;
+
+      let decoded = null;
+
+      // Metode 1: jsQR multi-scale decoding (sangat andal untuk screenshot layar HP penuh)
+      try {
+        decoded = await decodeWithJsQR(objectUrl);
+      } catch (e) {}
+
+      // Metode 2: Fallback ke html5-qrcode scanFile
+      if (!decoded) {
+        try {
+          const fileScanner = new Html5Qrcode('hiddenFileScanner');
+          decoded = await fileScanner.scanFile(file, false);
+          fileScanner.clear();
+        } catch (e) {}
+      }
+
+      URL.revokeObjectURL(objectUrl);
+
+      if (decoded) {
+        playBeep();
+        msg.textContent = `✓ QR Terpindai: ${decoded}`;
+        msg.className = 'text-xs font-extrabold text-emerald-700';
+        sub.textContent = 'Membuka detail verifikasi kupon...';
+        handleScannedCode(decoded);
+      } else {
+        msg.textContent = '✕ QR tidak terdeteksi di gambar ini';
+        msg.className = 'text-xs font-extrabold text-red-600';
+        sub.textContent = 'Coba crop lebih dekat ke kotak QR atau pastikan gambar tidak buram.';
+        showToast('QR gagal terbaca dari screenshot. Coba zoom/crop lebih jelas.', 'error');
+      }
+    }
+
+    // Multi-scale jsQR decoder agar screenshot HP resolusi tinggi atau QR kecil tetap terbaca
+    function decodeWithJsQR(imgSrc) {
+      return new Promise((resolve, reject) => {
+        if (typeof jsQR === 'undefined') return resolve(null);
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('decodeCanvas');
+          const ctx = canvas.getContext('2d', { willReadFrequently: true });
+          const maxDims = [img.width, 1200, 800, 500];
+
+          for (const targetW of maxDims) {
+            const scale = Math.min(1, targetW / Math.max(img.width, img.height));
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            canvas.width = w;
+            canvas.height = h;
+            ctx.drawImage(img, 0, 0, w, h);
+            const imgData = ctx.getImageData(0, 0, w, h);
+            const result = jsQR(imgData.data, w, h, { inversionAttempts: 'attemptBoth' });
+            if (result && result.data) {
+              return resolve(result.data.trim());
+            }
+          }
+          resolve(null);
+        };
+        img.onerror = () => reject(new Error('Gagal memuat gambar'));
+        img.src = imgSrc;
+      });
+    }
+
+    function handleManualLookup(e) {
+      e.preventDefault();
+      const val = document.getElementById('manualCodeInput').value.trim();
+      if (!val) return;
+      handleScannedCode(val);
+    }
+
+    async function handleScannedCode(rawText) {
+      const code = rawText.trim();
+      // Jika belum ada di list lokal, coba sinkron ulang dulu dari spreadsheet (siapa tahu pengunjung baru saja klaim detik ini)
+      let found = allRecords.find(r => normalizeCode(r.kode_kupon) === normalizeCode(code));
+      if (!found) {
+        showToast('Mencari kode terbaru di spreadsheet...', 'neutral');
+        await fetchAllData(false);
+      }
+      showVerificationResult(code);
+    }
+
+    // =========================================================================
+    // 8. MODAL VERIFIKASI KUPON
+    // =========================================================================
+    function showVerificationResult(code) {
+      const modal = document.getElementById('verifyModal');
+      const header = document.getElementById('vModalHeader');
+      const badge = document.getElementById('vBadge');
+      const vCode = document.getElementById('vCode');
+      const vSub = document.getElementById('vSub');
+      const vBody = document.getElementById('vBody');
+
+      const record = allRecords.find(r => normalizeCode(r.kode_kupon) === normalizeCode(code));
+      vCode.textContent = record ? record.kode_kupon : code;
+
+      if (!record) {
+        header.className = 'bg-red-600 text-white px-5 pt-5 pb-4 relative';
+        badge.className = 'inline-block px-2.5 py-0.5 rounded-full bg-black/25 text-[10px] font-bold editorial-kicker mb-2';
+        badge.textContent = 'TIDAK TERDAFTAR';
+        vSub.textContent = 'Kode ini tidak ditemukan di spreadsheet Yanoshi IJFF.';
+        vBody.innerHTML = `
+          <div class="rounded-2xl bg-red-50 border border-red-200 p-4 text-center">
+            <p class="text-2xl mb-1">🚫</p>
+            <p class="text-sm font-extrabold text-red-700">Kupon Tidak Valid</p>
+            <p class="text-xs text-red-600 mt-1">Pastikan pengunjung sudah mengisi form klaim setelah bermain slot.</p>
+          </div>
+          <button onclick="closeVerifyModal()" class="w-full py-3 rounded-xl bg-zinc-950 text-white text-xs font-bold">
+            Tutup
+          </button>
+        `;
+      } else {
+        const isRedeemed = record.status === 'Sudah Redeem';
+        header.className = isRedeemed
+          ? 'bg-emerald-700 text-white px-5 pt-5 pb-4 relative'
+          : 'bg-zinc-950 text-white px-5 pt-5 pb-4 relative';
+        badge.className = isRedeemed
+          ? 'inline-block px-2.5 py-0.5 rounded-full bg-white/20 text-[10px] font-bold editorial-kicker mb-2'
+          : 'inline-block px-2.5 py-0.5 rounded-full bg-red-600 text-[10px] font-bold editorial-kicker mb-2';
+        badge.textContent = isRedeemed ? '✓ SUDAH REDEEM' : '🎟️ VALID • BELUM REDEEM';
+        vSub.textContent = isRedeemed
+          ? `Sudah ditukarkan pada ${record.waktu_redeem || '-'}`
+          : 'Kupon sah dan siap ditukarkan di booth Yanoshi';
+
+        vBody.innerHTML = `
+          <div class="space-y-3">
+            <div class="rounded-2xl bg-zinc-50 border border-zinc-200 p-3.5 space-y-2.5">
+              <div>
+                <span class="block text-[10px] editorial-kicker font-bold text-zinc-400">Nama Pemilik</span>
+                <p class="font-display text-base font-extrabold text-zinc-950">${escapeHtml(record.nama)}</p>
+              </div>
+              <div>
+                <span class="block text-[10px] editorial-kicker font-bold text-zinc-400 mb-1">Kontak Aktif (Klik untuk buka)</span>
+                ${buildContactBadgeHTML(record.tipe_kontak, record.kontak)}
+              </div>
+              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-zinc-200/80 text-[11px]">
+                <div>
+                  <span class="block text-[10px] text-zinc-400">Waktu Klaim</span>
+                  <strong class="text-zinc-800">${escapeHtml(record.waktu_klaim || '-')}</strong>
+                </div>
+                <div>
+                  <span class="block text-[10px] text-zinc-400">Hasil Slot</span>
+                  <strong class="text-zinc-800">${escapeHtml(record.fate || '-')}</strong>
+                </div>
+              </div>
+            </div>
+
+            ${isRedeemed
+              ? `<div class="rounded-xl bg-amber-50 border border-amber-200 p-3 text-center text-xs font-semibold text-amber-800">
+                   ⚠️ Perhatian: Kupon ini <strong>sudah pernah di-redeem</strong> sebelumnya.
+                 </div>
+                 <button onclick="toggleRedeemStatus('${escapeAttr(record.kode_kupon)}', 'Belum Redeem', this)"
+                   class="w-full py-3 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-extrabold transition">
+                   ↺ Ubah Kembali ke Belum Redeem
+                 </button>`
+              : `<button onclick="toggleRedeemStatus('${escapeAttr(record.kode_kupon)}', 'Sudah Redeem', this)"
+                   class="w-full py-3.5 rounded-xl btn-red text-sm font-extrabold tracking-wide">
+                   ✓ KONFIRMASI & TANDAI SUDAH REDEEM
+                 </button>`
+            }
+
+            <button onclick="closeVerifyModal()" class="w-full py-2.5 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-bold transition">
+              Tutup
+            </button>
+          </div>
+        `;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeVerifyModal() {
+      const modal = document.getElementById('verifyModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function handleModalBackdrop(e) {
+      if (e.target.id === 'verifyModal') closeVerifyModal();
+    }
+
+    // =========================================================================
+    // 9. HELPERS (BEEP, TOAST, ESCAPE)
+    // =========================================================================
+    function normalizeCode(c) {
+      return (c || '').toString().trim().toUpperCase();
+    }
+
+    function escapeHtml(str) {
+      return (str || '').toString()
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return (str || '').toString().replace(/'/g, "\\'").replace(/"/g, '&quot;');
+    }
+
+    let toastTimeout = null;
+    function showToast(text, type) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      const icon = document.getElementById('toastIcon');
+      document.getElementById('toastText').textContent = text;
+
+      if (type === 'success') {
+        inner.className = 'px-4 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-bold shadow-xl flex items-center gap-2';
+        icon.textContent = '✓';
+      } else if (type === 'error') {
+        inner.className = 'px-4 py-2.5 rounded-2xl bg-red-600 text-white text-xs font-bold shadow-xl flex items-center gap-2';
+        icon.textContent = '!';
+      } else {
+        inner.className = 'px-4 py-2.5 rounded-2xl bg-zinc-950 text-white text-xs font-bold shadow-xl flex items-center gap-2';
+        icon.textContent = 'ℹ';
+      }
+
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = 960;
+        gain.gain.value = 0.12;
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        setTimeout(() => { osc.stop(); ctx.close(); }, 130);
+      } catch (e) {}
+    }
+  </script>
+</body>
+</html>
